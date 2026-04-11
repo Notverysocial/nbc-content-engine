@@ -25,15 +25,18 @@ const youTubeSinglePropsSchema = z.object({
 
 type YouTubeSingleProps = z.infer<typeof youTubeSinglePropsSchema>;
 
-const KenBurnsEffect: React.FC<{
-  frame: number;
-  fps: number;
-  duration: number;
-  scaleStart: number;
-  scaleEnd: number;
-  panX?: number;
-  panY?: number;
-}> = ({ frame, fps, duration, scaleStart, scaleEnd, panX = 0, panY = 0 }) => {
+/**
+ * Ken Burns effect helper - returns CSS style object for scale/translate
+ */
+const getKenBurnsStyle = (
+  frame: number,
+  fps: number,
+  duration: number,
+  scaleStart: number,
+  scaleEnd: number,
+  panX: number = 0,
+  panY: number = 0,
+): React.CSSProperties => {
   const progress = frame / (duration * fps);
   const scale = interpolate(progress, [0, 1], [scaleStart, scaleEnd]);
   const translateX = interpolate(progress, [0, 1], [0, panX]);
@@ -147,9 +150,7 @@ const KenBurnsSequence: React.FC<{
 }> = ({ backgroundUrl, scaleStart, scaleEnd, panX, panY, duration }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const kenBurns = KenBurnsEffect({
-    frame, fps, duration, scaleStart, scaleEnd, panX, panY,
-  });
+  const kenBurns = getKenBurnsStyle(frame, fps, duration, scaleStart, scaleEnd, panX, panY);
 
   return (
     <AbsoluteFill style={{ backgroundColor: NBC.DARK_BG }}>
@@ -178,37 +179,30 @@ export const YouTubeSingle: React.FC<YouTubeSingleProps> = ({
 
   return (
     <AbsoluteFill style={{ backgroundColor: NBC.DARK_BG }}>
-      {/* Sequence 1: Establishing shot (0-25s) */}
       <Sequence from={0} durationInFrames={25 * fps}>
         <KenBurnsSequence backgroundUrl={backgroundUrl} scaleStart={1.0} scaleEnd={1.15} panX={20} panY={10} duration={25} />
       </Sequence>
 
-      {/* Sequence 2: Medium profile (25-50s) */}
       <Sequence from={25 * fps} durationInFrames={25 * fps}>
         <KenBurnsSequence backgroundUrl={backgroundUrl} scaleStart={1.05} scaleEnd={1.2} panX={-15} panY={15} duration={25} />
       </Sequence>
 
-      {/* Sequence 3: Close-up (50-75s) */}
       <Sequence from={50 * fps} durationInFrames={25 * fps}>
         <KenBurnsSequence backgroundUrl={backgroundUrl} scaleStart={1.1} scaleEnd={1.25} panX={25} panY={-20} duration={25} />
       </Sequence>
 
-      {/* Sequence 4: POV (75-100s) */}
       <Sequence from={75 * fps} durationInFrames={25 * fps}>
         <KenBurnsSequence backgroundUrl={backgroundUrl} scaleStart={1.15} scaleEnd={1.3} panX={-30} panY={-15} duration={25} />
       </Sequence>
 
-      {/* Sequence 5: Pull-back (100-120s) */}
       <Sequence from={100 * fps} durationInFrames={20 * fps}>
         <KenBurnsSequence backgroundUrl={backgroundUrl} scaleStart={1.2} scaleEnd={1.0} panX={-10} panY={5} duration={20} />
       </Sequence>
 
-      {/* Title card overlay */}
       <Sequence from={0} durationInFrames={Infinity}>
         <TitleCard trackTitle={trackTitle} artistName={artistName} />
       </Sequence>
 
-      {/* End card */}
       <Sequence from={0} durationInFrames={Infinity}>
         <EndCard />
       </Sequence>
