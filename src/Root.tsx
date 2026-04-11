@@ -1,9 +1,9 @@
 import { Composition } from 'remotion';
-import YouTubeSingle from './compositions/YouTubeSingle';
-import EpisodeIntro from './compositions/EpisodeIntro';
-import RadioLoop from './compositions/RadioLoop';
-import LiveStreamBG from './compositions/LiveStreamBG';
-import SocialClip from './compositions/SocialClip';
+import { YouTubeSingle } from './compositions/YouTubeSingle';
+import { EpisodeIntro } from './compositions/EpisodeIntro';
+import { RadioLoop } from './compositions/RadioLoop';
+import { LiveStreamBG } from './compositions/LiveStreamBG';
+import { SocialClip } from './compositions/SocialClip';
 
 export const Root = () => {
   return (
