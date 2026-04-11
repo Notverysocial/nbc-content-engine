@@ -91,8 +91,6 @@ if (!fs.existsSync(RENDERS_DIR)) {
 
 // Determine bundle entry point
 const getBundleEntryPoint = (): string => {
-  // In Docker, source files are at /app/src/
-  // During local development with tsc, they're at src/
   const dockerEntry = '/app/src/Root.tsx';
   const localEntry = path.resolve(__dirname, '../Root.tsx');
 
@@ -143,18 +141,10 @@ app.get('/compositions', (req: Request, res: Response) => {
       id,
       metadata: COMPOSITION_METADATA[id],
     }));
-
-    res.json({
-      success: true,
-      count: compositions.length,
-      compositions,
-    });
+    res.json({ success: true, count: compositions.length, compositions });
   } catch (error) {
     console.error('Error in /compositions endpoint:', error);
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
-    });
+    res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error occurred' });
   }
 });
 
@@ -163,14 +153,9 @@ app.get('/renders/:id/status', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const status = renderStatusMap.get(id);
-
     if (!status) {
-      return res.status(404).json({
-        success: false,
-        error: `Render with ID ${id} not found`,
-      });
+      return res.status(404).json({ success: false, error: `Render with ID ${id} not found` });
     }
-
     res.json({
       success: true,
       renderId: status.renderId,
@@ -184,10 +169,7 @@ app.get('/renders/:id/status', (req: Request, res: Response) => {
     });
   } catch (error) {
     console.error('Error in /renders/:id/status endpoint:', error);
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
-    });
+    res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error occurred' });
   }
 });
 
@@ -196,40 +178,22 @@ app.get('/renders/:id/download', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const status = renderStatusMap.get(id);
-
     if (!status) {
-      return res.status(404).json({
-        success: false,
-        error: `Render with ID ${id} not found`,
-      });
+      return res.status(404).json({ success: false, error: `Render with ID ${id} not found` });
     }
-
     if (status.status !== 'complete') {
-      return res.status(400).json({
-        success: false,
-        error: `Render ${id} is not complete (status: ${status.status})`,
-      });
+      return res.status(400).json({ success: false, error: `Render ${id} is not complete (status: ${status.status})` });
     }
-
     if (!status.outputPath || !fs.existsSync(status.outputPath)) {
-      return res.status(404).json({
-        success: false,
-        error: `Render file not found at ${status.outputPath}`,
-      });
+      return res.status(404).json({ success: false, error: `Render file not found at ${status.outputPath}` });
     }
-
     const fileName = `${id}.mp4`;
     res.download(status.outputPath, fileName, (err) => {
-      if (err) {
-        console.error(`Error downloading render ${id}:`, err);
-      }
+      if (err) console.error(`Error downloading render ${id}:`, err);
     });
   } catch (error) {
     console.error('Error in /renders/:id/download endpoint:', error);
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
-    });
+    res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error occurred' });
   }
 });
 
@@ -241,33 +205,17 @@ app.post('/render', async (req: Request, res: Response) => {
   try {
     const { composition, props = {}, outputFormat = 'mp4' } = req.body;
 
-    // Validation
     if (!composition) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required field: composition',
-      });
+      return res.status(400).json({ success: false, error: 'Missing required field: composition' });
     }
-
     if (!COMPOSITIONS.includes(composition)) {
-      return res.status(400).json({
-        success: false,
-        error: `Unknown composition: ${composition}. Available: ${COMPOSITIONS.join(', ')}`,
-      });
+      return res.status(400).json({ success: false, error: `Unknown composition: ${composition}. Available: ${COMPOSITIONS.join(', ')}` });
     }
-
     if (!['mp4', 'webm'].includes(outputFormat)) {
-      return res.status(400).json({
-        success: false,
-        error: `Invalid outputFormat: ${outputFormat}. Must be 'mp4' or 'webm'`,
-      });
+      return res.status(400).json({ success: false, error: `Invalid outputFormat: ${outputFormat}. Must be 'mp4' or 'webm'` });
     }
-
     if (typeof props !== 'object' || props === null) {
-      return res.status(400).json({
-        success: false,
-        error: 'Props must be an object',
-      });
+      return res.status(400).json({ success: false, error: 'Props must be an object' });
     }
 
     console.log(`[${timestamp}] [${renderId}] Render request received: composition=${composition}, outputFormat=${outputFormat}`);
@@ -276,7 +224,6 @@ app.post('/render', async (req: Request, res: Response) => {
     const metadata = COMPOSITION_METADATA[composition];
     const outputPath = path.join(RENDERS_DIR, `${renderId}.${outputFormat === 'mp4' ? 'mp4' : 'webm'}`);
 
-    // Initialize render status
     const statusEntry: RenderStatus = {
       renderId,
       composition,
@@ -287,7 +234,6 @@ app.post('/render', async (req: Request, res: Response) => {
     };
     renderStatusMap.set(renderId, statusEntry);
 
-    // Respond immediately with render queued status
     res.json({
       success: true,
       renderId,
@@ -301,32 +247,18 @@ app.post('/render', async (req: Request, res: Response) => {
       downloadUrl: `/renders/${renderId}/download`,
     });
 
-    // Start async rendering in background
-    renderInBackground(
-      renderId,
-      composition,
-      props,
-      outputFormat,
-      outputPath,
-      metadata
-    ).catch((error) => {
+    renderInBackground(renderId, composition, props, outputFormat, outputPath, metadata).catch((error) => {
       console.error(`[${timestamp}] [${renderId}] Background render error:`, error);
     });
   } catch (error) {
     console.error(`[${timestamp}] [${renderId}] Error in /render endpoint:`, error);
-
-    // Update status with error
     const status = renderStatusMap.get(renderId);
     if (status) {
       status.status = 'error';
       status.errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       status.progress = 0;
     }
-
-    res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
-    });
+    res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Unknown error occurred' });
   }
 });
 
@@ -345,15 +277,16 @@ async function renderInBackground(
   try {
     console.log(`[${timestamp}] [${renderId}] Starting background render process`);
 
-    // Step 1: Bundle the Remotion project
-    console.log(`[${timestamp}] [${renderId}] Status: bundling - Bundling Remotion project...`);
+    // Step 1: Bundle the Remotion project (v4 API: single options object)
+    console.log(`[${timestamp}] [${renderId}] Status: bundling`);
     status.status = 'bundling';
     status.progress = 10;
 
     const bundleEntry = getBundleEntryPoint();
     console.log(`[${timestamp}] [${renderId}] Bundle entry point: ${bundleEntry}`);
 
-    const bundled = await bundle(bundleEntry, {
+    const bundled = await bundle({
+      entryPoint: bundleEntry,
       webpackOverride: (config) => {
         console.log(`[${timestamp}] [${renderId}] Webpack config applied`);
         return config;
@@ -363,54 +296,49 @@ async function renderInBackground(
     console.log(`[${timestamp}] [${renderId}] Bundling complete. Output: ${bundled}`);
     status.progress = 30;
 
-    // Step 2: Select composition
-    console.log(`[${timestamp}] [${renderId}] Status: rendering - Selecting composition ${composition}...`);
+    // Step 2: Select composition (v4 API: uses 'id' not 'compositionId')
+    console.log(`[${timestamp}] [${renderId}] Selecting composition ${composition}`);
     status.status = 'rendering';
     status.progress = 40;
 
     const compositionData = await selectComposition({
       serveUrl: bundled,
-      compositionId: composition,
+      id: composition,
       inputProps: props,
     });
 
     console.log(`[${timestamp}] [${renderId}] Composition selected. Duration: ${compositionData.durationInFrames} frames`);
     status.progress = 50;
 
-    // Step 3: Render to MP4 or WebM
-    console.log(`[${timestamp}] [${renderId}] Starting media render to ${outputFormat.toUpperCase()}...`);
+    // Step 3: Render to MP4 or WebM (v4 API: onProgress uses {progress} 0-1)
+    console.log(`[${timestamp}] [${renderId}] Starting media render to ${outputFormat.toUpperCase()}`);
 
     const codec = outputFormat === 'mp4' ? 'h264' : 'vp8';
-    const muxCodec = outputFormat === 'mp4' ? 'h264' : 'vp8';
 
     await renderMedia({
       serveUrl: bundled,
       composition: compositionData,
       outputLocation: outputPath,
       codec,
-      muxCodec: muxCodec as any,
       concurrency: 4,
       onProgress: (progressData) => {
-        const percentComplete = Math.round((progressData.renderedFrames / progressData.totalFrames) * 40) + 50;
+        const percentComplete = Math.round(progressData.progress * 40) + 50;
         status.progress = Math.min(percentComplete, 90);
-        console.log(`[${timestamp}] [${renderId}] Render progress: ${status.progress}% (${progressData.renderedFrames}/${progressData.totalFrames} frames)`);
+        console.log(`[${timestamp}] [${renderId}] Render progress: ${status.progress}% (${Math.round(progressData.progress * 100)}%)`);
       },
     });
 
     console.log(`[${timestamp}] [${renderId}] Media render complete. Output: ${outputPath}`);
     status.progress = 100;
 
-    // Step 4: Verify output file exists and get size
+    // Step 4: Verify output
     if (!fs.existsSync(outputPath)) {
       throw new Error(`Output file not created at ${outputPath}`);
     }
-
     const fileStats = fs.statSync(outputPath);
     const fileSizeMB = (fileStats.size / (1024 * 1024)).toFixed(2);
-
     console.log(`[${timestamp}] [${renderId}] Render COMPLETE. File size: ${fileSizeMB} MB`);
 
-    // Update status
     status.status = 'complete';
     status.outputPath = outputPath;
     status.progress = 100;
@@ -419,41 +347,30 @@ async function renderInBackground(
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
     console.error(`[${timestamp}] [${renderId}] Render FAILED:`, errorMessage);
     console.error(error);
-
     status.status = 'error';
     status.errorMessage = errorMessage;
     status.progress = 0;
-
-    // Clean up partial output if it exists
     try {
       if (fs.existsSync(outputPath)) {
         fs.unlinkSync(outputPath);
         console.log(`[${timestamp}] [${renderId}] Cleaned up partial output file`);
       }
     } catch (cleanupError) {
-      console.error(`[${timestamp}] [${renderId}] Error cleaning up partial output:`, cleanupError);
+      console.error(`[${timestamp}] [${renderId}] Error cleaning up:`, cleanupError);
     }
-
     throw error;
   }
 }
 
 // 404 handler
 app.use((req: Request, res: Response) => {
-  res.status(404).json({
-    success: false,
-    error: 'Not found',
-    path: req.path,
-  });
+  res.status(404).json({ success: false, error: 'Not found', path: req.path });
 });
 
 // Error handler
 app.use((error: Error, req: Request, res: Response, next: Function) => {
   console.error('Unhandled error:', error);
-  res.status(500).json({
-    success: false,
-    error: 'Internal server error',
-  });
+  res.status(500).json({ success: false, error: 'Internal server error' });
 });
 
 // Start server
