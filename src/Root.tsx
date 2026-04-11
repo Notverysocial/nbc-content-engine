@@ -16,11 +16,10 @@ export const Root = () => {
         width={1920}
         height={1080}
         defaultProps={{
-          title: 'Untitled',
-          description: '',
           backgroundUrl: '',
-          musicUrl: '',
-          logoUrl: '',
+          characterUrl: '',
+          trackTitle: 'Untitled',
+          artistName: 'Neon Beach Club',
         }}
       />
       <Composition
@@ -31,10 +30,11 @@ export const Root = () => {
         width={1920}
         height={1080}
         defaultProps={{
-          episodeNumber: '',
-          episodeTitle: 'Untitled',
-          seasonNumber: '',
-          thumbnailUrl: '',
+          hookText: '',
+          episodeNumber: 1,
+          seasonNumber: 1,
+          arcTitle: 'Untitled Arc',
+          backgroundUrl: '',
         }}
       />
       <Composition
@@ -45,10 +45,7 @@ export const Root = () => {
         width={1920}
         height={1080}
         defaultProps={{
-          stationName: 'NBC Radio',
-          frequency: '101.5 FM',
           backgroundUrl: '',
-          musicUrl: '',
         }}
       />
       <Composition
@@ -59,10 +56,8 @@ export const Root = () => {
         width={1920}
         height={1080}
         defaultProps={{
-          streamTitle: 'Untitled',
-          eventName: '',
-          brandLogoUrl: '',
-          overlayColor: '#000000',
+          backgroundUrl: '',
+          showTitle: 'Untitled Show',
         }}
       />
       <Composition
@@ -73,10 +68,9 @@ export const Root = () => {
         width={1080}
         height={1920}
         defaultProps={{
-          clipTitle: 'Untitled',
-          captionText: '',
           backgroundUrl: '',
-          accentColor: '#FF6B35',
+          hookText: '',
+          ctaText: 'Follow @NeonBeachClub',
         }}
       />
     </>
