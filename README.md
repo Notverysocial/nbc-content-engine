@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NBC Content Engine
 
-## Getting Started
+Internal Next.js app for depositing and retrieving NBC media assets on the Railway content engine.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router)
+- Tailwind CSS v4
+- TypeScript
+- Cookie-based password gate (no DB)
+
+## Local development
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 — default password is `nbc2026` (override via `APP_PASSWORD`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Name | Default | Description |
+| ---- | ------- | ----------- |
+| `NEXT_PUBLIC_RAILWAY_URL` | `https://remotion-template-production-49f4.up.railway.app` | Railway content-engine base URL (no trailing slash). |
+| `APP_PASSWORD` | `nbc2026` | Shared password for the gate. |
 
-## Learn More
+## Deploy
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx vercel --prod
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Set `APP_PASSWORD` and (optionally) `NEXT_PUBLIC_RAILWAY_URL` as Vercel env vars before deploying.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Notes
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Uploads go directly browser → Railway (base64 JSON), so they bypass Vercel's serverless body-size limit.
+- Railway's upload endpoint enforces ~10 MB total per request — very large files may need pre-compression.
