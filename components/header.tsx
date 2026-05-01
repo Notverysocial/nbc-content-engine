@@ -23,7 +23,7 @@ export default function Header() {
             NBC CONTENT ENGINE
           </h1>
           <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-zinc-500">
-            Deposit · Vault
+            Deposit · Vault · Composer
           </p>
         </div>
         <button

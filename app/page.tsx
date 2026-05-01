@@ -3,9 +3,10 @@
 import { useState } from "react";
 import UploadView from "@/components/upload-view";
 import VaultView from "@/components/vault-view";
+import ComposerView from "@/components/composer-view";
 import Header from "@/components/header";
 
-type Tab = "upload" | "vault";
+type Tab = "upload" | "vault" | "composer";
 
 export default function Home() {
   const [tab, setTab] = useState<Tab>("upload");
@@ -28,13 +29,22 @@ export default function Home() {
           >
             Vault
           </TabButton>
+          <TabButton
+            active={tab === "composer"}
+            onClick={() => {
+              setTab("composer");
+              setVaultRefreshKey((k) => k + 1);
+            }}
+          >
+            Composer
+          </TabButton>
         </div>
 
-        {tab === "upload" ? (
+        {tab === "upload" && (
           <UploadView onUploaded={() => setVaultRefreshKey((k) => k + 1)} />
-        ) : (
-          <VaultView refreshKey={vaultRefreshKey} />
         )}
+        {tab === "vault" && <VaultView refreshKey={vaultRefreshKey} />}
+        {tab === "composer" && <ComposerView refreshKey={vaultRefreshKey} />}
       </main>
     </>
   );
