@@ -1,79 +1,14 @@
 import Link from "next/link";
 import Header from "@/components/header";
-
-type ProductionStatus = "shipped" | "in-production" | "needs-renders" | "not-started";
-
-type Production = {
-  id: string;
-  title: string;
-  song: string;
-  unitLabel: string;
-  total: number;
-  rendered: number;
-  hearted: number;
-  submitted: number;
-  remaining: number;
-  status: ProductionStatus;
-  note?: string;
-};
-
-const PRODUCTIONS: Production[] = [
-  {
-    id: "inheritance-pt2",
-    title: "The Inheritance — Part II",
-    song: "Climax",
-    unitLabel: "beats",
-    total: 22,
-    rendered: 22,
-    hearted: 22,
-    submitted: 22,
-    remaining: 0,
-    status: "shipped",
-    note: "Locked, animated, composed, posted.",
-  },
-  {
-    id: "jade-pilot",
-    title: "Jade Pilot — The Yield",
-    song: "Chrome Doctrine",
-    unitLabel: "scenes",
-    total: 17,
-    rendered: 17,
-    hearted: 13,
-    submitted: 17,
-    remaining: 4,
-    status: "in-production",
-    note: "13 of 17 hearted. 4 awaiting heart decision.",
-  },
-  {
-    id: "pizza-boy-plot-twist",
-    title: "Pizza Boy — Plot Twist",
-    song: "Plot Twist",
-    unitLabel: "scenes",
-    total: 20,
-    rendered: 12,
-    hearted: 0,
-    submitted: 12,
-    remaining: 8,
-    status: "in-production",
-    note: "12 of 20 submitted to Seedance. 8 still to send.",
-  },
-  {
-    id: "convenience-store",
-    title: "Convenience Store",
-    song: "TBD",
-    unitLabel: "acts",
-    total: 6,
-    rendered: 0,
-    hearted: 0,
-    submitted: 0,
-    remaining: 6,
-    status: "needs-renders",
-    note: "Story locked. No renders submitted yet.",
-  },
-];
+import {
+  getEpisodes,
+  summarize,
+  type Episode,
+  type EpisodeStatus,
+} from "@/lib/episodes";
 
 const STATUS_META: Record<
-  ProductionStatus,
+  EpisodeStatus,
   { label: string; ring: string; text: string; bg: string }
 > = {
   shipped: {
@@ -104,11 +39,9 @@ const STATUS_META: Record<
 
 export const dynamic = "force-static";
 
-export default function DashboardPage() {
-  const totalEpisodes = PRODUCTIONS.length;
-  const totalScenes = PRODUCTIONS.reduce((sum, p) => sum + p.total, 0);
-  const totalRendered = PRODUCTIONS.reduce((sum, p) => sum + p.rendered, 0);
-  const totalRemaining = PRODUCTIONS.reduce((sum, p) => sum + p.remaining, 0);
+export default async function DashboardPage() {
+  const episodes = await getEpisodes();
+  const summary = summarize(episodes);
 
   return (
     <>
@@ -140,15 +73,15 @@ export default function DashboardPage() {
         </div>
 
         <section className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Episodes" value={totalEpisodes} />
-          <Stat label="Total Scenes" value={totalScenes} />
-          <Stat label="Rendered" value={totalRendered} accent="gold" />
-          <Stat label="Remaining" value={totalRemaining} accent="amber" />
+          <Stat label="Episodes" value={summary.totalEpisodes} />
+          <Stat label="Total Scenes" value={summary.totalScenes} />
+          <Stat label="Rendered" value={summary.totalRendered} accent="gold" />
+          <Stat label="Remaining" value={summary.totalRemaining} accent="amber" />
         </section>
 
         <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {PRODUCTIONS.map((p) => (
-            <ProductionCard key={p.id} production={p} />
+          {episodes.map((ep) => (
+            <ProductionCard key={ep.id} episode={ep} />
           ))}
         </section>
       </main>
@@ -156,9 +89,10 @@ export default function DashboardPage() {
   );
 }
 
-function ProductionCard({ production: p }: { production: Production }) {
-  const meta = STATUS_META[p.status];
-  const completion = p.total === 0 ? 0 : Math.round((p.rendered / p.total) * 100);
+function ProductionCard({ episode: ep }: { episode: Episode }) {
+  const meta = STATUS_META[ep.status];
+  const completion =
+    ep.totalScenes === 0 ? 0 : Math.round((ep.rendered / ep.totalScenes) * 100);
 
   return (
     <article
@@ -166,9 +100,9 @@ function ProductionCard({ production: p }: { production: Production }) {
     >
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-lg font-bold text-zinc-100">{p.title}</h3>
+          <h3 className="truncate text-lg font-bold text-zinc-100">{ep.name}</h3>
           <p className="mt-0.5 truncate text-xs text-zinc-500 [font-family:var(--font-jetbrains),monospace]">
-            ♪ {p.song}
+            ♪ {ep.songTitle}
           </p>
         </div>
         <span
@@ -179,10 +113,10 @@ function ProductionCard({ production: p }: { production: Production }) {
       </header>
 
       <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-        <Pill label="Total" value={p.total} unit={p.unitLabel} />
-        <Pill label="Rendered" value={p.rendered} accent="gold" />
-        <Pill label="Hearted" value={p.hearted} accent="cyan" />
-        <Pill label="Remaining" value={p.remaining} accent="amber" />
+        <Pill label="Total" value={ep.totalScenes} unit={ep.unitLabel} />
+        <Pill label="Rendered" value={ep.rendered} accent="gold" />
+        <Pill label="Hearted" value={ep.hearted} accent="cyan" />
+        <Pill label="Remaining" value={ep.remaining} accent="amber" />
       </div>
 
       <div className="mt-4 space-y-1.5">
@@ -198,8 +132,8 @@ function ProductionCard({ production: p }: { production: Production }) {
         </div>
       </div>
 
-      {p.note && (
-        <p className="mt-3 text-xs leading-relaxed text-zinc-400">{p.note}</p>
+      {ep.note && (
+        <p className="mt-3 text-xs leading-relaxed text-zinc-400">{ep.note}</p>
       )}
     </article>
   );
