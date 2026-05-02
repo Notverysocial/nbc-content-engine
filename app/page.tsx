@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import UploadView from "@/components/upload-view";
 import VaultView from "@/components/vault-view";
@@ -38,6 +39,12 @@ export default function Home() {
           >
             Composer
           </TabButton>
+          <Link
+            href="/tracker"
+            className="flex-1 rounded-lg px-4 py-2 text-center text-sm font-medium text-zinc-400 transition hover:text-zinc-200"
+          >
+            Tracker
+          </Link>
         </div>
 
         {tab === "upload" && (
