@@ -3,6 +3,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { RAILWAY_BASE } from "@/lib/config";
 import { formatSize, getAssetType } from "@/lib/format";
+import {
+  AssetMetadata,
+  emptyMetadata,
+  suggestFromFilename,
+} from "@/lib/metadata";
 
 type Status = "pending" | "uploading" | "done" | "error";
 
@@ -13,6 +18,9 @@ type Item = {
   progress: number;
   error?: string;
   url?: string;
+  uploadedFilename?: string;
+  similarCount?: number;
+  suggested?: AssetMetadata;
 };
 
 const ACCEPT = ".mp4,.mov,.webm,.mp3,.wav,.m4a,.flac,audio/*,video/*";
@@ -34,6 +42,7 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
   const [items, setItems] = useState<Item[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [autoTag, setAutoTag] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const stats = useMemo(() => {
@@ -42,7 +51,8 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
     const failed = items.filter((i) => i.status === "error").length;
     const bytes = items.reduce((s, i) => s + i.file.size, 0);
     const pending = items.filter((i) => i.status === "pending").length;
-    return { total, uploaded, failed, bytes, pending };
+    const tagged = items.filter((i) => i.status === "done" && i.suggested).length;
+    return { total, uploaded, failed, bytes, pending, tagged };
   }, [items]);
 
   const addFiles = useCallback((files: FileList | File[]) => {
@@ -58,18 +68,17 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
     ]);
   }, []);
 
-  async function uploadOne(id: string) {
-    const target = items.find((i) => i.id === id);
+  async function uploadOne(id: string, withTagging: boolean) {
+    let target: Item | undefined;
+    setItems((prev) => {
+      target = prev.find((i) => i.id === id);
+      return prev.map((i) => (i.id === id ? { ...i, status: "uploading", progress: 5 } : i));
+    });
     if (!target) return;
-    setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, status: "uploading", progress: 5 } : i))
-    );
 
     try {
       const base64 = await fileToBase64(target.file);
-      setItems((prev) =>
-        prev.map((i) => (i.id === id ? { ...i, progress: 40 } : i))
-      );
+      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, progress: 35 } : i)));
 
       const type = getAssetType(target.file.name);
       const res = await fetch(`${RAILWAY_BASE}/assets/upload`, {
@@ -83,9 +92,7 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
         }),
       });
 
-      setItems((prev) =>
-        prev.map((i) => (i.id === id ? { ...i, progress: 85 } : i))
-      );
+      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, progress: 65 } : i)));
 
       if (!res.ok) {
         const text = await res.text().catch(() => "");
@@ -98,17 +105,73 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
       } catch {}
 
       const url = result.url || result.path || result.filename;
+      const uploadedFilename = result.filename || target.file.name;
+
+      let similarCount: number | undefined;
+      let suggested: AssetMetadata | undefined;
+
+      if (url && withTagging) {
+        try {
+          const similarRes = await fetch("/api/metadata/similar", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ url, filename: uploadedFilename }),
+          });
+          if (similarRes.ok) {
+            const sim = (await similarRes.json()) as { ok: boolean; similar?: string[] };
+            similarCount = sim.similar?.length ?? 0;
+          }
+        } catch {}
+
+        suggested = suggestFromFilename(
+          uploadedFilename,
+          emptyMetadata(url, uploadedFilename),
+        );
+        const hasAnyTag =
+          suggested.character.length > 0 ||
+          suggested.action.length > 0 ||
+          suggested.mood.length > 0 ||
+          suggested.location ||
+          suggested.camera ||
+          suggested.timeOfDay ||
+          suggested.narrativeRole ||
+          suggested.episode ||
+          suggested.scene ||
+          suggested.beat;
+        if (hasAnyTag) {
+          try {
+            await fetch("/api/metadata", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(suggested),
+            });
+          } catch {}
+        } else {
+          suggested = undefined;
+        }
+      }
+
       setItems((prev) =>
         prev.map((i) =>
-          i.id === id ? { ...i, status: "done", progress: 100, url } : i
-        )
+          i.id === id
+            ? {
+                ...i,
+                status: "done",
+                progress: 100,
+                url,
+                uploadedFilename,
+                similarCount,
+                suggested,
+              }
+            : i,
+        ),
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setItems((prev) =>
         prev.map((i) =>
-          i.id === id ? { ...i, status: "error", progress: 100, error: message } : i
-        )
+          i.id === id ? { ...i, status: "error", progress: 100, error: message } : i,
+        ),
       );
     }
   }
@@ -117,7 +180,7 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
     setBusy(true);
     const pending = items.filter((i) => i.status === "pending").map((i) => i.id);
     for (const id of pending) {
-      await uploadOne(id);
+      await uploadOne(id, autoTag);
     }
     setBusy(false);
     onUploaded?.();
@@ -144,8 +207,8 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Queued" value={stats.total} />
         <Stat label="Uploaded" value={stats.uploaded} accent="emerald" />
+        <Stat label="Auto-tagged" value={stats.tagged} accent="cyan" />
         <Stat label="Failed" value={stats.failed} accent="rose" />
-        <Stat label="Total Size" value={formatSize(stats.bytes)} />
       </div>
 
       <div
@@ -188,7 +251,7 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={uploadAll}
           disabled={busy || stats.pending === 0}
@@ -196,6 +259,15 @@ export default function UploadView({ onUploaded }: { onUploaded?: () => void }) 
         >
           {busy ? "Uploading…" : `Upload All (${stats.pending})`}
         </button>
+        <label className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-black/40 px-3 py-2 text-xs text-zinc-300">
+          <input
+            type="checkbox"
+            checked={autoTag}
+            onChange={(e) => setAutoTag(e.target.checked)}
+            className="accent-[#00d4ff]"
+          />
+          Auto-tag from filename + detect similar
+        </label>
         <button
           onClick={clearDone}
           disabled={stats.uploaded === 0}
@@ -237,13 +309,15 @@ function Stat({
 }: {
   label: string;
   value: number | string;
-  accent?: "emerald" | "rose";
+  accent?: "emerald" | "rose" | "cyan";
 }) {
   const color =
     accent === "emerald"
       ? "text-emerald-400"
       : accent === "rose"
       ? "text-rose-400"
+      : accent === "cyan"
+      ? "text-[#00d4ff]"
       : "text-[#00d4ff]";
   return (
     <div className="rounded-xl border border-zinc-900 bg-zinc-950/60 p-3">
@@ -275,6 +349,15 @@ function Row({ item, index }: { item: Item; index: number }) {
     error: "Failed",
   };
 
+  const tagPreview = item.suggested
+    ? [
+        ...item.suggested.character,
+        item.suggested.location,
+        item.suggested.camera,
+        item.suggested.timeOfDay,
+      ].filter(Boolean)
+    : [];
+
   return (
     <div
       className={`grid grid-cols-[2rem_1fr_auto_5rem] items-center gap-3 px-3 py-2 text-xs ${
@@ -297,6 +380,23 @@ function Row({ item, index }: { item: Item; index: number }) {
               className="h-full bg-[#00d4ff] transition-all"
               style={{ width: `${item.progress}%` }}
             />
+          </div>
+        )}
+        {item.status === "done" && (tagPreview.length > 0 || item.similarCount) && (
+          <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
+            {tagPreview.slice(0, 4).map((t) => (
+              <span
+                key={t}
+                className="rounded-full border border-[#00d4ff]/30 bg-[#00d4ff]/10 px-1.5 py-0.5 text-[#00d4ff]"
+              >
+                {t}
+              </span>
+            ))}
+            {item.similarCount && item.similarCount > 0 ? (
+              <span className="rounded-full bg-purple-950/60 px-1.5 py-0.5 text-[#c084fc]">
+                {item.similarCount} similar found
+              </span>
+            ) : null}
           </div>
         )}
       </div>

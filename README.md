@@ -1,6 +1,6 @@
 # NBC Content Engine
 
-Internal Next.js app for depositing and retrieving NBC media assets on the Railway content engine.
+Internal Next.js app for depositing, tagging, and retrieving NBC media assets on the Railway content engine.
 
 ## Stack
 
@@ -8,6 +8,19 @@ Internal Next.js app for depositing and retrieving NBC media assets on the Railw
 - Tailwind CSS v4
 - TypeScript
 - Cookie-based password gate (no DB)
+- Local JSON sidecar for asset metadata (`data/asset-metadata.json`)
+
+## Tabs
+
+- **Deposit** — drag-drop upload to Railway, with optional auto-tag from filename and similarity detection on upload.
+- **Vault** — browse all clips, filter by character / location / camera / time-of-day / narrative role / episode, single or bulk tag, see usage counts and similar-clip groupings.
+- **Composer** — assemble a sequence of clips and get a live diversity score with flags (repeated character, repeated location, repeated camera, overused). One-click swap to alternative angles from the same scene/beat. "Commit usage" bumps `usageCount` on every clip in the sequence.
+
+## Metadata fields
+
+Per asset (keyed by Railway URL): `character[]`, `location`, `action[]`, `mood[]`, `camera`, `timeOfDay`, `narrativeRole`, `episode`, `scene`, `beat`, `usageCount`, `similarTo[]`, `notes`.
+
+Storage is a sidecar at `data/asset-metadata.json`. Local writes persist immediately. On Vercel, fs writes don't survive between requests — tag clips locally, commit the JSON, then redeploy. The file is included in the build via `outputFileTracingIncludes` so reads work in production.
 
 ## Local development
 
