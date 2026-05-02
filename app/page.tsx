@@ -45,6 +45,12 @@ export default function Home() {
           >
             Tracker
           </Link>
+          <Link
+            href="/dashboard"
+            className="flex-1 rounded-lg px-4 py-2 text-center text-sm font-medium text-zinc-400 transition hover:text-[#F5A623]"
+          >
+            Dashboard
+          </Link>
         </div>
 
         {tab === "upload" && (
