@@ -13,14 +13,16 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FONT="${CAPTION_FONT:-$REPO_ROOT/assets/fonts/BarlowCondensed-Bold.ttf}"
+FONT="${CAPTION_FONT:-$REPO_ROOT/assets/fonts/DejaVuSansCondensed-Bold.ttf}"
+FALLBACK_FONT="$REPO_ROOT/assets/fonts/BarlowCondensed-Bold.ttf"
+[ -f "$FONT" ] || FONT="$FALLBACK_FONT"
 OUT_VIDEO="${OUT_VIDEO:-$REPO_ROOT/test_caption.mp4}"
 OUT_FRAME="${OUT_FRAME:-$REPO_ROOT/test_caption_frame.png}"
 INPUT="${1:-}"
 
 if [ ! -f "$FONT" ]; then
   echo "Error: caption font not found at $FONT" >&2
-  echo "Run: curl -sSL -o $FONT 'https://github.com/google/fonts/raw/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf'" >&2
+  echo "Expected DejaVuSansCondensed-Bold.ttf or BarlowCondensed-Bold.ttf in assets/fonts/" >&2
   exit 1
 fi
 
@@ -47,22 +49,22 @@ if [ ! -f "$INPUT" ]; then
   exit 1
 fi
 
-# Spec from R&D report:
+# Manga engine R&D spec:
 #   text=THE HEIR WALKS ALONE, t=1.0..4.0
-#   font: Barlow Condensed Bold (LiberationSansNarrow substitute)
-#   color: #F5E6CC @ 95%
+#   font: DejaVu Sans Condensed Bold
+#   color: warm amber 0xF2C879 (no alpha)
 #   border: 2px black, 2px y-shadow
-#   box: 0x0A0A0A @ 62%, boxborderw=24
+#   box: 0x0a0510 @ 65%, boxborderw=28
 #   y=h-h/6-text_h/2 (lower-third), x centered
-#   fade: 0.4s in, 0.4s out via alpha expression
+#   fontsize=44, fade: 0.4s in, 0.4s out via alpha expression
 FONT_ESC="$(echo "$FONT" | sed 's|:|\\:|g')"
 DRAWTEXT="drawtext=fontfile='${FONT_ESC}'\
 :text='THE HEIR WALKS ALONE'\
-:fontcolor=0xF5E6CC@0.95\
-:fontsize=48\
+:fontcolor=0xF2C879\
+:fontsize=44\
 :bordercolor=black:borderw=2\
 :shadowcolor=black:shadowx=0:shadowy=2\
-:box=1:boxcolor=0x0A0A0A@0.62:boxborderw=24\
+:box=1:boxcolor=0x0a0510@0.65:boxborderw=28\
 :x=(w-text_w)/2:y=h-h/6-text_h/2\
 :alpha='if(lt(t,1.4),(t-1.0)/0.4,if(gt(t,3.6),(4.0-t)/0.4,1))'\
 :enable='between(t,1.0,4.0)'"

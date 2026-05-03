@@ -26,19 +26,26 @@ export const DEFAULT_FONT_PATH = path.resolve(
   process.cwd(),
   "assets",
   "fonts",
+  "DejaVuSansCondensed-Bold.ttf",
+);
+
+export const FALLBACK_FONT_PATH = path.resolve(
+  process.cwd(),
+  "assets",
+  "fonts",
   "BarlowCondensed-Bold.ttf",
 );
 
 export const DEFAULT_CAPTION_STYLE = {
-  fontSize: 48,
-  textColor: "0xF5E6CC@0.95",
+  fontSize: 44,
+  textColor: "0xF2C879",
   borderColor: "black",
   borderWidth: 2,
   shadowColor: "black",
   shadowX: 0,
   shadowY: 2,
-  boxColor: "0x0A0A0A@0.62",
-  boxBorderWidth: 24,
+  boxColor: "0x0a0510@0.65",
+  boxBorderWidth: 28,
   fadeDuration: 0.4,
   xExpr: "(w-text_w)/2",
   yExpr: "h-h/6-text_h/2",
@@ -130,6 +137,10 @@ export function buildCaptionFilterChain(
   return captions.map((c) => buildDrawtextFilter(c, style)).join(",");
 }
 
+import { existsSync } from "fs";
+
 export function resolveFontPath(override?: string): string {
-  return override && override.length > 0 ? override : DEFAULT_FONT_PATH;
+  if (override && override.length > 0) return override;
+  if (existsSync(DEFAULT_FONT_PATH)) return DEFAULT_FONT_PATH;
+  return FALLBACK_FONT_PATH;
 }

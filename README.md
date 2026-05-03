@@ -49,14 +49,13 @@ Set `APP_PASSWORD` and (optionally) `NEXT_PUBLIC_RAILWAY_URL` as Vercel env vars
 
 ## Captions (drawtext compose pipeline)
 
-Bake "manga-mode" intertitles directly into a clip via ffmpeg `drawtext`. Lower-third
-amber text on a 62%-opacity black plate, 0.4s fade in/out, multi-caption chaining.
+Bake manga-engine intertitles directly into a clip via ffmpeg `drawtext`. Warm amber
+lower-third text on a translucent dark plate, 0.4s fade in/out, multi-caption chaining.
 
 ### Files
 
-- `assets/fonts/BarlowCondensed-Bold.ttf` — bundled caption font.
-  Substitutes for `LiberationSansNarrow-Bold` (deprecated upstream and not on Google Fonts);
-  Barlow Condensed Bold is the closest open-license narrow bold sans-serif on Google Fonts (OFL).
+- `assets/fonts/DejaVuSansCondensed-Bold.ttf` — primary caption font (Bitstream Vera / DejaVu license, redistributable).
+- `assets/fonts/BarlowCondensed-Bold.ttf` — fallback (OFL) used when DejaVu is missing.
   Override with `CAPTION_FONT=/path/to/font.ttf` or the `fontPath` field in API requests.
 - `lib/captions.ts` — `buildDrawtextFilter()` / `buildCaptionFilterChain()` produce
   the ffmpeg filter string from `{ text, startTime, endTime }` entries plus a `CaptionStyle`.
@@ -66,14 +65,15 @@ amber text on a 62%-opacity black plate, 0.4s fade in/out, multi-caption chainin
   input clip (or a generated test pattern) and extracts a frame at t=2.0 for review.
 - `app/api/compose-caption/route.ts` — POST endpoint that drives the same library.
 
-### Filter spec (from R&D)
+### Filter spec (manga-engine R&D)
 
 | Property | Value |
 | -------- | ----- |
-| Font | Barlow Condensed Bold (LiberationSansNarrow-Bold substitute) |
-| Color | `#F5E6CC` @ 95% opacity |
+| Font | DejaVu Sans Condensed Bold (Barlow Condensed Bold fallback) |
+| Color | `0xF2C879` (warm amber) |
+| Font size | 44 |
 | Border | 2px black outline + 2px y-shadow |
-| Plate | `0x0A0A0A` @ 62%, `boxborderw=24` |
+| Plate | `0x0a0510` @ 65%, `boxborderw=28` |
 | Position | `y=h-h/6-text_h/2` (lower-third), x centered |
 | Fade | 0.4s in / 0.4s out via `alpha` expression |
 | Enable | `between(t, startTime, endTime)` per caption |
